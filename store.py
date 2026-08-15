@@ -26,7 +26,8 @@ CREATE TABLE IF NOT EXISTS orders (
     updated_at INTEGER NOT NULL,
     txids TEXT NOT NULL DEFAULT '[]',
     received REAL NOT NULL DEFAULT 0,
-    confirmations INTEGER NOT NULL DEFAULT 0
+    confirmations INTEGER NOT NULL DEFAULT 0,
+    rates TEXT NOT NULL DEFAULT '{}'
 );
 CREATE INDEX IF NOT EXISTS idx_orders_address ON orders(address);
 """
@@ -39,16 +40,20 @@ class Store:
         self.conn.row_factory = sqlite3.Row
         self.lock = threading.RLock()
         self.conn.executescript(_SCHEMA)
+        # migration: rates column added later
+        cols = {r[1] for r in self.conn.execute("PRAGMA table_info(orders)")}
+        if "rates" not in cols:
+            self.conn.execute("ALTER TABLE orders ADD COLUMN rates TEXT NOT NULL DEFAULT '{}'")
         self.conn.commit()
         self.aes = AESGCM(hashlib.sha256(secret_key_hex.encode()).digest())
 
-    def create_order(self, order_id, coin, address, amount, label, secret_json):
+    def create_order(self, order_id, coin, address, amount, label, secret_json, rates_json="{}"):
         now = int(time.time())
         with self.lock:
             self.conn.execute(
-                "INSERT INTO orders (id, coin, address, amount, label, secret, created_at, updated_at)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                (order_id, coin, address, amount, label, self._encrypt(secret_json), now, now),
+                "INSERT INTO orders (id, coin, address, amount, label, secret, created_at, updated_at, rates)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (order_id, coin, address, amount, label, self._encrypt(secret_json), now, now, rates_json),
             )
             self.conn.commit()
 
@@ -100,4 +105,5 @@ class Store:
         d = dict(row)
         d["secret"] = json.loads(self._decrypt(d["secret"]))
         d["txids"] = json.loads(d["txids"])
+        d["rates"] = json.loads(d.get("rates") or "{}")
         return d

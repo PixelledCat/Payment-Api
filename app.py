@@ -19,6 +19,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import chain
 import monitor
+import rates
 import store
 import wallet
 
@@ -38,7 +39,28 @@ def public_order(o):
         "txids": o["txids"],
         "created_at": o["created_at"],
         "updated_at": o["updated_at"],
+        "rates": o.get("rates") or {},
     }
+
+
+def _fiat_amount(body):
+    """amount_usd/amount_eur -> coin amount via live rate. Returns (amount, rate) or error msg."""
+    coin = (body.get("coin") or "").upper()
+    for fiat in ("usd", "eur"):
+        raw = body.get(f"amount_{fiat}")
+        if raw is None:
+            continue
+        try:
+            fiat_val = float(raw)
+        except (TypeError, ValueError):
+            return None, None, "amount_%s must be a number" % fiat
+        if fiat_val <= 0:
+            return None, None, "amount_%s must be positive" % fiat
+        r = rates.get_rates().get(coin, {})
+        if fiat not in r:
+            return None, None, "no live %s rate for %s, retry in a minute" % (fiat.upper(), coin)
+        return round(fiat_val / r[fiat], 8), r, None
+    return None, None, None
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -116,12 +138,19 @@ class Handler(BaseHTTPRequestHandler):
                 except (TypeError, ValueError):
                     self._error(400, "amount must be a number")
                     return
+            rate = {}
+            if amount is None:
+                fiat_amount, rate, err = _fiat_amount(body)
+                if err:
+                    self._error(400, err)
+                    return
+                amount = fiat_amount
             label = (body.get("label") or "")[:200]
             w = wallet.generate_wallet(coin)
             order_id = secrets.token_hex(8)
             secret = {"mnemonic": w["mnemonic"], "private_key_wif": w["private_key_wif"]}
-            store_.create_order(order_id, coin, w["address"], amount, label, json.dumps(secret))
-            print(f"[api] created {coin} order {order_id} -> {w['address']}")
+            store_.create_order(order_id, coin, w["address"], amount, label, json.dumps(secret), json.dumps(rate))
+            print(f"[api] created {coin} order {order_id} -> {w['address']} amount={amount}")
             self._send(201, {
                 "id": order_id,
                 "coin": coin,
@@ -134,6 +163,7 @@ class Handler(BaseHTTPRequestHandler):
                 "txids": [],
                 "created_at": time.time(),
                 "updated_at": time.time(),
+                "rates": rate,
             })
             return
         prefix = "/webhooks/"

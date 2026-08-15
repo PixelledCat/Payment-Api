@@ -57,8 +57,30 @@ def test_webhook_lifecycle():
     assert srv.store.get_order("o2")["status"] == "paid"
 
 
+def test_fiat_amount():
+    # offline-safe: stub rates module with a fixed rate
+    import rates as rates_mod
+    old = rates_mod.get_rates
+    rates_mod.get_rates = lambda force=False: {"BTC": {"usd": 60000.0, "eur": 50000.0}}
+    try:
+        from app import _fiat_amount
+        amt, rate, err = _fiat_amount({"coin": "BTC", "amount_usd": 300})
+        assert amt == 0.005 and rate["usd"] == 60000.0 and err is None
+        amt, rate, err = _fiat_amount({"coin": "BTC", "amount_eur": 50})
+        assert amt == 0.001 and err is None
+        _, _, err = _fiat_amount({"coin": "BTC", "amount_usd": -5})
+        assert err and "positive" in err
+        _, _, err = _fiat_amount({"coin": "LTC", "amount_usd": 5})
+        assert err and "no live" in err  # LTC missing from stub
+        amt, _, err = _fiat_amount({"coin": "BTC", "amount": 0.01})
+        assert amt is None and err is None  # amount set -> no fiat conversion
+    finally:
+        rates_mod.get_rates = old
+
+
 if __name__ == "__main__":
     test_wallet_gen()
     test_encryption_at_rest()
     test_webhook_lifecycle()
-    print("OK: wallet gen, encryption at rest, order lifecycle")
+    test_fiat_amount()
+    print("OK: wallet gen, encryption at rest, order lifecycle, fiat conversion")

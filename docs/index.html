@@ -135,6 +135,8 @@ cp .env.example .env</code></pre>
           <tbody>
             <tr><td><code>coin</code></td><td>string</td><td>yes</td><td><code>"BTC"</code> or <code>"LTC"</code></td></tr>
             <tr><td><code>amount</code></td><td>number</td><td>no</td><td>Expected payment in coin units. Order is <span class="pill paid">paid</span> when received &ge; amount.</td></tr>
+            <tr><td><code>amount_usd</code></td><td>number</td><td>no</td><td>Expected payment in US dollars — auto-converted to coin using the live rate. Mutually exclusive with <code>amount</code>.</td></tr>
+            <tr><td><code>amount_eur</code></td><td>number</td><td>no</td><td>Expected payment in euros — auto-converted to coin using the live rate. Mutually exclusive with <code>amount</code>.</td></tr>
             <tr><td><code>label</code></td><td>string</td><td>no</td><td>Your reference, up to 200 chars. Echoed back in responses.</td></tr>
           </tbody>
         </table>
@@ -147,6 +149,25 @@ cp .env.example .env</code></pre>
   -H "Authorization: Bearer YOUR_API_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"coin": "BTC", "amount": 0.01}'</code></pre>
+      </div>
+      <h3>curl — price in fiat</h3>
+      <div class="codeblock">
+        <span class="lang">bash</span>
+        <button class="copy" type="button">Copy</button>
+        <pre><code>curl -X POST http://127.0.0.1:8000/orders \
+  -H "Authorization: Bearer YOUR_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"coin": "LTC", "amount_usd": 50}'   <span class="cm"># or amount_eur</span></code></pre>
+      </div>
+      <p>The API converts to coin using the live rate and stores the rate on the order:</p>
+      <div class="codeblock">
+        <span class="lang">json</span>
+        <button class="copy" type="button">Copy</button>
+        <pre><code>{
+  "amount": 1.13765643,
+  "rates": {"usd": 43.95, "eur": 37.99},
+  ...
+}</code></pre>
       </div>
       <h3>Python (stdlib)</h3>
       <div class="codeblock">
@@ -288,6 +309,7 @@ print(order["id"])        <span class="cm"># use this to check status</span></co
             <tr><td><code>received</code></td><td>number</td><td>Total confirmed amount received, coin units.</td></tr>
             <tr><td><code>confirmations</code></td><td>number</td><td>Confirmations of the most recent matching transaction.</td></tr>
             <tr><td><code>txids</code></td><td>array</td><td>Transaction ids already counted toward this order.</td></tr>
+            <tr><td><code>rates</code></td><td>object</td><td>Coin price in fiat at creation time, e.g. <code>{"usd": 62993.0, "eur": 54445.0}</code>. Empty <code>{}</code> if no live rate was available.</td></tr>
             <tr><td><code>created_at</code></td><td>number</td><td>Unix timestamp, seconds.</td></tr>
             <tr><td><code>updated_at</code></td><td>number</td><td>Unix timestamp of the last state change.</td></tr>
           </tbody>
