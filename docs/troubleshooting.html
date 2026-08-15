@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Troubleshooting — Stellar Payment API</title>
+<meta name="description" content="Fix common problems: app won't start, port already in use, missing dependencies, HTTP errors.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="layout">
+
+  <aside id="sidebar">
+    <div class="brand">
+      <span class="brand-mark">₿</span>
+      <span>
+        <span class="brand-name">Stellar Payment API</span>
+        <span class="brand-sub">self-hosted · BTC + LTC</span>
+      </span>
+    </div>
+    <nav aria-label="Table of contents">
+      <div class="nav-group">Guide</div>
+      <a href="index.html">API reference</a>
+      <a href="getting-started.html">Getting started</a>
+      <a href="deployment.html">Deployment</a>
+      <a href="troubleshooting.html" class="active">Troubleshooting</a>
+      <div class="nav-group">On this page</div>
+      <a href="#wont-start">It won't start</a>
+      <a href="#port-in-use" class="indent">Port already in use</a>
+      <a href="#dotenv" class="indent">SECRET_KEY required error</a>
+      <a href="#missing-module" class="indent">ModuleNotFoundError</a>
+      <a href="#http-errors">HTTP errors</a>
+      <a href="#payments-not-detected">Payments not detected</a>
+      <a href="#lost-secret-key">Lost SECRET_KEY</a>
+    </nav>
+  </aside>
+
+  <main>
+    <div class="hero">
+      <p class="kicker">GUIDE</p>
+      <h1>Troubleshooting</h1>
+      <p class="lede">The problems people actually hit, and the one-line fix for each.</p>
+    </div>
+
+    <section id="wont-start">
+      <h2>It won't start</h2>
+      <p>Run it in the foreground and read the error. The message tells you what is wrong:</p>
+      <div class="codeblock">
+        <span class="lang">bash</span>
+        <button class="copy" type="button">Copy</button>
+        <pre><code>python app.py</code></pre>
+      </div>
+
+      <h3 id="port-in-use">Error: "Address already in use"</h3>
+      <p>Something else is already listening on port 8000 — usually another instance of the API, or a process manager (pm2) started it for you.</p>
+      <div class="codeblock">
+        <span class="lang">bash</span>
+        <button class="copy" type="button">Copy</button>
+        <pre><code>ss -tlnp | grep 8000   <span class="cm"># who owns the port?</span></code></pre>
+      </div>
+      <p>If it is a pm2 process, stop it instead of running a second copy:</p>
+      <div class="codeblock">
+        <span class="lang">bash</span>
+        <button class="copy" type="button">Copy</button>
+        <pre><code>pm2 list                <span class="cm"># find the process name</span>
+pm2 stop payment-api    <span class="cm"># then run python app.py yourself</span></code></pre>
+      </div>
+      <p>Or use a different port for your manual run:</p>
+      <div class="codeblock">
+        <span class="lang">bash</span>
+        <button class="copy" type="button">Copy</button>
+        <pre><code>PORT=8001 python app.py</code></pre>
+      </div>
+
+      <h3 id="dotenv">Error: "SECRET_KEY and API_TOKEN are required"</h3>
+      <p>The API cannot find your <code>.env</code> file, or the values are empty. Check:</p>
+      <ul>
+        <li><code>.env</code> exists in the project directory — <code>ls -la .env</code></li>
+        <li>Both <code>SECRET_KEY</code> and <code>API_TOKEN</code> have values — <code>cat .env</code></li>
+        <li><code>python-dotenv</code> is installed — <code>pip show python-dotenv</code>. If missing: <code>pip install -r requirements.txt</code></li>
+      </ul>
+      <p>Without <code>python-dotenv</code>, the API silently skips loading <code>.env</code> and exits with this error even though the file looks fine. This is the most common cause.</p>
+
+      <h3 id="missing-module">Error: "ModuleNotFoundError: No module named 'X'"</h3>
+      <p>Dependencies are not installed. Install them:</p>
+      <div class="codeblock">
+        <span class="lang">bash</span>
+        <button class="copy" type="button">Copy</button>
+        <pre><code>pip install -r requirements.txt</code></pre>
+      </div>
+      <p>If you used a virtual environment earlier, activate it first — a bare <code>python</code> may point at a different interpreter than the one with packages installed.</p>
+    </section>
+
+    <section id="http-errors">
+      <h2>HTTP errors</h2>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Code</th><th>Body</th><th>Fix</th></tr></thead>
+          <tbody>
+            <tr><td><code>400</code></td><td><code>{"error": "coin must be BTC or LTC"}</code></td><td>Send <code>"coin": "BTC"</code> or <code>"LTC"</code> — case-insensitive, quoted.</td></tr>
+            <tr><td><code>400</code></td><td><code>{"error": "amount must be a number"}</code></td><td>Send <code>amount</code> as a number, not a string: <code>5.0</code> not <code>"5.0"</code>.</td></tr>
+            <tr><td><code>401</code></td><td><code>{"error": "invalid token"}</code></td><td>The <code>Authorization: Bearer &lt;token&gt;</code> header is missing or wrong. Copy the token exactly from <code>.env</code>.</td></tr>
+            <tr><td><code>404</code></td><td><code>{"error": "order not found"}</code></td><td>Wrong order id, or it never existed. Check <code>GET /orders</code>.</td></tr>
+            <tr><td><code>404</code></td><td><code>{"error": "unknown address"}</code></td><td>Webhook address does not match any order. Copy the address exactly from the order.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="note">
+        <div class="note-title">Still stuck?</div>
+        Every error response is JSON with an <code>error</code> field. The message is specific — read it before changing anything.
+      </div>
+    </section>
+
+    <section id="payments-not-detected">
+      <h2>Payments not detected</h2>
+      <p>The poller checks every 30 seconds. If a real payment is not showing up:</p>
+      <ul>
+        <li><strong>Wait a bit</strong> — up to 30 seconds between polls, plus confirmation time.</li>
+        <li><strong>Check the address</strong> — the customer must pay the exact <code>address</code> from the order. One address per order; never reuse.</li>
+        <li><strong>Confirmations</strong> — BTC needs 3 confirmations by default. The order stays <code>pending</code> until then. Check the transaction on a block explorer.</li>
+        <li><strong>Network errors</strong> — the monitor prints <code>[monitor] pass failed: ...</code> in the API's terminal. BlockCypher rate limits free accounts to 3 requests/second; a <code>BLOCKCYPHER_TOKEN</code> in <code>.env</code> raises that.</li>
+      </ul>
+    </section>
+
+    <section id="lost-secret-key">
+      <h2>Lost SECRET_KEY?</h2>
+      <p>Private keys in the database are encrypted with <code>SECRET_KEY</code>. If you lose it, stored secrets are unrecoverable — there is no backdoor. If this happens:</p>
+      <ul>
+        <li>Export any <code>paid</code> order keys <em>before</em> changing <code>SECRET_KEY</code> — the running API still has the old key in memory.</li>
+        <li>Back up <code>.env</code> together with <code>payments.db</code> — one is useless without the other.</li>
+      </ul>
+      <p>This is by design: the server never stores keys in a form it can decrypt without your secret.</p>
+    </section>
+
+    <footer>
+      <p>Stellar Payment API · BTC + LTC · self-hosted · v1.0</p>
+    </footer>
+  </main>
+
+</div>
+
+<button class="menu-btn" id="menu-btn" type="button" aria-expanded="false" aria-controls="sidebar">☰ &nbsp;Documentation</button>
+
+<script src="script.js"></script>
+</body>
+</html>

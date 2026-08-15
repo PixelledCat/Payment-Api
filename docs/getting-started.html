@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Getting started — Stellar Payment API</title>
+<meta name="description" content="Step-by-step guide: install, configure, run, and take your first crypto payment.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="layout">
+
+  <aside id="sidebar">
+    <div class="brand">
+      <span class="brand-mark">₿</span>
+      <span>
+        <span class="brand-name">Stellar Payment API</span>
+        <span class="brand-sub">self-hosted · BTC + LTC</span>
+      </span>
+    </div>
+    <nav aria-label="Table of contents">
+      <div class="nav-group">Guide</div>
+      <a href="index.html">API reference</a>
+      <a href="getting-started.html" class="active">Getting started</a>
+      <a href="deployment.html">Deployment</a>
+      <a href="troubleshooting.html">Troubleshooting</a>
+      <div class="nav-group">On this page</div>
+      <a href="#what-you-need">What you need</a>
+      <a href="#step-1-install" class="indent">1. Install</a>
+      <a href="#step-2-configure" class="indent">2. Configure</a>
+      <a href="#step-3-run" class="indent">3. Run</a>
+      <a href="#step-4-first-order" class="indent">4. First order</a>
+      <a href="#step-5-watch" class="indent">5. Watch payment</a>
+      <a href="#step-6-collect" class="indent">6. Collect funds</a>
+      <a href="#next-steps">Next steps</a>
+    </nav>
+  </aside>
+
+  <main>
+    <div class="hero">
+      <p class="kicker">GUIDE</p>
+      <h1>Getting started</h1>
+      <p class="lede">Install the API, take your first payment, and collect the money — in six steps. No crypto experience needed.</p>
+    </div>
+
+    <section id="what-you-need">
+      <h2>What you need</h2>
+      <ul>
+        <li>A Linux or macOS machine (Windows works too, with minor path differences)</li>
+        <li>Python 3.9+</li>
+        <li>An internet connection — the API queries BlockCypher to watch addresses</li>
+        <li>Somewhere to receive coins (a wallet like Electrum, Exodus, or an exchange account) — for step 6</li>
+      </ul>
+      <div class="note">
+        <div class="note-title">How it works, in one paragraph</div>
+        You ask the API for an order. It creates a brand-new wallet address and gives it to you. Your customer sends coins to that address. The API watches the blockchain, and when the coins arrive with enough confirmations, the order flips to <code>paid</code>. You then export the private key and move the coins to your own wallet.
+      </div>
+    </section>
+
+    <section id="step-1-install">
+      <h2>Step 1 — Install</h2>
+      <p>Get the code and install its dependencies:</p>
+      <div class="codeblock">
+        <span class="lang">bash</span>
+        <button class="copy" type="button">Copy</button>
+        <pre><code>cd payment-api
+pip install -r requirements.txt</code></pre>
+      </div>
+      <p>If you use a virtual environment (recommended), activate it before running the commands above:</p>
+      <div class="codeblock">
+        <span class="lang">bash</span>
+        <button class="copy" type="button">Copy</button>
+        <pre><code>python -m venv venv
+source venv/bin/activate   <span class="cm"># on Windows: venv\Scripts\activate</span></code></pre>
+      </div>
+      <div class="note warn">
+        <div class="note-title">Dependency gotcha</div>
+        <code>python-dotenv</code> must be installed, or the API will not read your <code>.env</code> file and will exit with "SECRET_KEY and API_TOKEN are required". Installing <code>requirements.txt</code> covers it.
+      </div>
+    </section>
+
+    <section id="step-2-configure">
+      <h2>Step 2 — Configure</h2>
+      <p>Copy the example config and open it in an editor:</p>
+      <div class="codeblock">
+        <span class="lang">bash</span>
+        <button class="copy" type="button">Copy</button>
+        <pre><code>cp .env.example .env
+nano .env   <span class="cm"># or any editor</span></code></pre>
+      </div>
+      <p>Two values are required. Generate a secret key, and pick any long random string as your API token:</p>
+      <div class="codeblock">
+        <span class="lang">bash</span>
+        <button class="copy" type="button">Copy</button>
+        <pre><code>python -c "import secrets; print(secrets.token_hex(32))"</code></pre>
+      </div>
+      <p>Paste the output into <code>SECRET_KEY</code> in <code>.env</code>. Set <code>API_TOKEN</code> to any string you will remember — you send it with every request:</p>
+      <div class="codeblock">
+        <span class="lang">bash</span>
+        <button class="copy" type="button">Copy</button>
+        <pre><code>SECRET_KEY=your-generated-64-char-hex
+API_TOKEN=choose-a-long-random-string</code></pre>
+      </div>
+      <div class="note">
+        <div class="note-title">What these do</div>
+        <code>SECRET_KEY</code> encrypts private keys in the database — losing it means losing access to funds received. <code>API_TOKEN</code> is your password for the API; anyone with it can read orders and export keys.
+      </div>
+      <p>Everything else is optional. The defaults are fine to start.</p>
+    </section>
+
+    <section id="step-3-run">
+      <h2>Step 3 — Run it</h2>
+      <div class="codeblock">
+        <span class="lang">bash</span>
+        <button class="copy" type="button">Copy</button>
+        <pre><code>python app.py</code></pre>
+      </div>
+      <p>You should see:</p>
+      <div class="codeblock">
+        <span class="lang">bash</span>
+        <button class="copy" type="button">Copy</button>
+        <pre><code><span class="ok">[api] listening on http://127.0.0.1:8000 (BTC conf 3, LTC conf 1)</span></code></pre>
+      </div>
+      <p>The API is now running on your machine, on port 8000. Leave this terminal open. Verify it is healthy in another terminal:</p>
+      <div class="codeblock">
+        <span class="lang">bash</span>
+        <button class="copy" type="button">Copy</button>
+        <pre><code>curl http://127.0.0.1:8000/health
+<span class="cm"># {"ok": true, "uptime": 3.5}</span></code></pre>
+      </div>
+      <p>See <a href="deployment.html">Deployment</a> to run it in the background permanently instead of in a terminal.</p>
+    </section>
+
+    <section id="step-4-first-order">
+      <h2>Step 4 — Create your first order</h2>
+      <p>An <em>order</em> is one payment request. Create one with <code>curl</code>:</p>
+      <div class="codeblock">
+        <span class="lang">bash</span>
+        <button class="copy" type="button">Copy</button>
+        <pre><code>curl -X POST http://127.0.0.1:8000/orders \
+  -H "Authorization: Bearer YOUR_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"coin": "LTC", "amount": 5.0, "label": "order-42"}'</code></pre>
+      </div>
+      <p>Replace <code>YOUR_API_TOKEN</code> with the token you set in step 2. The response is the order:</p>
+      <div class="codeblock">
+        <span class="lang">json</span>
+        <button class="copy" type="button">Copy</button>
+        <pre><code>{
+  "id": "467d856742701c47",
+  "coin": "LTC",
+  "address": "Lg1vJdAcwCNqCGUafpaLSAhSLSZ6aGm2GH",
+  "amount": 5.0,
+  "status": "pending",
+  ...
+}</code></pre>
+      </div>
+      <div class="note good">
+        <div class="note-title">This is what your customer sees</div>
+        The <code>address</code> is what you show the customer. It is a normal LTC (or BTC) address — they pay it from any wallet, exactly like paying a friend. The <code>id</code> is your internal handle for tracking this order.
+      </div>
+    </section>
+
+    <section id="step-5-watch">
+      <h2>Step 5 — Watch the payment arrive</h2>
+      <p>Send a small test payment from your own wallet to the order's <code>address</code> (e.g. 5 LTC). The API polls the blockchain every 30 seconds. Check the order status:</p>
+      <div class="codeblock">
+        <span class="lang">bash</span>
+        <button class="copy" type="button">Copy</button>
+        <pre><code>curl http://127.0.0.1:8000/orders/467d856742701c47 \
+  -H "Authorization: Bearer YOUR_API_TOKEN"</code></pre>
+      </div>
+      <p>Statuses, in order:</p>
+      <ul>
+        <li><span class="pill pending">pending</span> — waiting for coins</li>
+        <li><span class="pill paid">paid</span> — coins received with enough confirmations — ship the goods!</li>
+        <li><span class="pill underpaid">underpaid</span> — coins arrived but less than the amount</li>
+      </ul>
+      <p>In your app, poll <code>GET /orders/{id}</code> on a timer (say every 10 seconds) and act when <code>status</code> becomes <code>paid</code>.</p>
+      <div class="note">
+        <div class="note-title">Why confirmations matter</div>
+        A transaction is "confirmed" when miners include it in a block. One confirmation means the coins are almost certainly yours; more confirmations make double-spends effectively impossible. Defaults: 3 for BTC, 1 for LTC. Configurable in <code>.env</code>.
+      </div>
+    </section>
+
+    <section id="step-6-collect">
+      <h2>Step 6 — Collect the funds</h2>
+      <p>Coins received sit in the order's wallet. To move them to your own wallet, export the private key:</p>
+      <div class="codeblock">
+        <span class="lang">bash</span>
+        <button class="copy" type="button">Copy</button>
+        <pre><code>curl http://127.0.0.1:8000/orders/467d856742701c47/secret \
+  -H "Authorization: Bearer YOUR_API_TOKEN"</code></pre>
+      </div>
+      <div class="codeblock">
+        <span class="lang">json</span>
+        <button class="copy" type="button">Copy</button>
+        <pre><code>{
+  "mnemonic": "rack judge lounge ripple great spider kitten miss width unusual senior world",
+  "private_key_wif": "T3RkJzgbX5f5re3efqfbfsG7gSto4QhNsJL6ZfGGQbmmu3J4cy6C"
+}</code></pre>
+      </div>
+      <p>In your wallet app (Electrum, Exodus, ...), use "import private key" / "sweep wallet" and paste the <code>private_key_wif</code> — or restore from the <code>mnemonic</code> phrase. The coins move to your wallet. The order wallet is now empty; the order can be discarded.</p>
+      <div class="note warn">
+        <div class="note-title">Handle with care</div>
+        Anyone who gets this key can take the coins. Export it only when you are about to sweep. Keep it off chat logs and screenshots.
+      </div>
+    </section>
+
+    <section id="next-steps">
+      <h2>Next steps</h2>
+      <ul>
+        <li><a href="index.html">API reference</a> — every endpoint, field, and error</li>
+        <li><a href="deployment.html">Deployment</a> — run it permanently with pm2</li>
+        <li><a href="troubleshooting.html">Troubleshooting</a> — "it doesn't start" and other common problems</li>
+      </ul>
+    </section>
+
+    <footer>
+      <p>Stellar Payment API · BTC + LTC · self-hosted · v1.0</p>
+    </footer>
+  </main>
+
+</div>
+
+<button class="menu-btn" id="menu-btn" type="button" aria-expanded="false" aria-controls="sidebar">☰ &nbsp;Documentation</button>
+
+<script src="script.js"></script>
+</body>
+</html>

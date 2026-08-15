@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Deployment — Stellar Payment API</title>
+<meta name="description" content="Run the API permanently with pm2, auto-start on boot, and serve the docs locally.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="layout">
+
+  <aside id="sidebar">
+    <div class="brand">
+      <span class="brand-mark">₿</span>
+      <span>
+        <span class="brand-name">Stellar Payment API</span>
+        <span class="brand-sub">self-hosted · BTC + LTC</span>
+      </span>
+    </div>
+    <nav aria-label="Table of contents">
+      <div class="nav-group">Guide</div>
+      <a href="index.html">API reference</a>
+      <a href="getting-started.html">Getting started</a>
+      <a href="deployment.html" class="active">Deployment</a>
+      <a href="troubleshooting.html">Troubleshooting</a>
+      <div class="nav-group">On this page</div>
+      <a href="#run-in-terminal">Run in a terminal</a>
+      <a href="#run-with-pm2">Run with pm2</a>
+      <a href="#pm2-boot">Auto-start on boot</a>
+      <a href="#pm2-cheatsheet">pm2 cheatsheet</a>
+      <a href="#serve-docs">Serve the docs locally</a>
+    </nav>
+  </aside>
+
+  <main>
+    <div class="hero">
+      <p class="kicker">GUIDE</p>
+      <h1>Deployment</h1>
+      <p class="lede">Keep the API running permanently, restart it when it crashes, and serve the docs on your machine.</p>
+    </div>
+
+    <section id="run-in-terminal">
+      <h2>Run in a terminal (simplest)</h2>
+      <div class="codeblock">
+        <span class="lang">bash</span>
+        <button class="copy" type="button">Copy</button>
+        <pre><code>cd /root/payment-api
+python app.py</code></pre>
+      </div>
+      <p>Fine for testing. The API stops when you close the terminal. For anything real, use pm2 below.</p>
+    </section>
+
+    <section id="run-with-pm2">
+      <h2>Run with pm2 (recommended)</h2>
+      <p><a href="https://pm2.keymetrics.io/">pm2</a> keeps the API running in the background, restarts it if it crashes, and can start it automatically when the machine boots.</p>
+      <p>Install pm2 (once):</p>
+      <div class="codeblock">
+        <span class="lang">bash</span>
+        <button class="copy" type="button">Copy</button>
+        <pre><code>npm install -g pm2</code></pre>
+      </div>
+      <p>Start the API under pm2, using the project's virtualenv Python:</p>
+      <div class="codeblock">
+        <span class="lang">bash</span>
+        <button class="copy" type="button">Copy</button>
+        <pre><code>cd /root/payment-api
+pm2 start app.py --name payment-api \
+  --interpreter venv/bin/python \
+  --cwd /root/payment-api</code></pre>
+      </div>
+      <p>Check it is up:</p>
+      <div class="codeblock">
+        <span class="lang">bash</span>
+        <button class="copy" type="button">Copy</button>
+        <pre><code>pm2 status
+<span class="cm"># payment-api ... online</span>
+curl http://127.0.0.1:8000/health
+<span class="cm"># {"ok": true, "uptime": ...}</span></code></pre>
+      </div>
+      <div class="note">
+        <div class="note-title">Why --interpreter matters</div>
+        Without it pm2 runs <code>app.py</code> with the system Python, which may be missing dependencies. <code>--interpreter venv/bin/python</code> uses the virtualenv that has them.
+      </div>
+    </section>
+
+    <section id="pm2-boot">
+      <h2>Auto-start on boot</h2>
+      <p>Two steps — generate the boot script, then save the process list:</p>
+      <div class="codeblock">
+        <span class="lang">bash</span>
+        <button class="copy" type="button">Copy</button>
+        <pre><code>pm2 startup
+<span class="cm"># run the command it prints</span>
+pm2 save
+<span class="cm"># freezes the current process list so it restores on boot</span></code></pre>
+      </div>
+      <p>After a reboot, the API comes back automatically. Verify with <code>pm2 status</code>.</p>
+    </section>
+
+    <section id="pm2-cheatsheet">
+      <h2>pm2 cheatsheet</h2>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+          <tbody>
+            <tr><td><code>pm2 status</code></td><td>List processes and their state</td></tr>
+            <tr><td><code>pm2 logs payment-api</code></td><td>Follow the API's log output</td></tr>
+            <tr><td><code>pm2 restart payment-api</code></td><td>Restart after a config change (e.g. editing <code>.env</code>)</td></tr>
+            <tr><td><code>pm2 stop payment-api</code></td><td>Stop it without deleting the config</td></tr>
+            <tr><td><code>pm2 delete payment-api</code></td><td>Remove it from pm2 entirely</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="note warn">
+        <div class="note-title">Port already in use?</div>
+        If <code>python app.py</code> fails with "Address already in use" but <code>pm2 status</code> shows the API online, that is pm2 holding the port. Stop it (<code>pm2 stop payment-api</code>) before running a manual copy — or just use the pm2 one.
+      </div>
+    </section>
+
+    <section id="serve-docs">
+      <h2>Serve the docs locally</h2>
+      <p>The docs (<code>docs/index.html</code> and friends) are plain HTML — no build step. Serve them with nginx so programs on the machine can fetch them over HTTP:</p>
+      <div class="codeblock">
+        <span class="lang">bash</span>
+        <button class="copy" type="button">Copy</button>
+        <pre><code>cat > /etc/nginx/sites-available/payment-api-docs.local &lt;&lt;'EOF'
+server {
+    listen 127.0.0.1:8081;
+    server_name localhost;
+    root /root/payment-api/docs;
+    index index.html;
+    location / { try_files $uri $uri/ =404; }
+}
+EOF
+ln -s /etc/nginx/sites-available/payment-api-docs.local /etc/nginx/sites-enabled/
+nginx -t && systemctl reload nginx</code></pre>
+      </div>
+      <p>Then open <code>http://127.0.0.1:8081/</code> in a browser on the machine.</p>
+      <div class="note">
+        <div class="note-title">Local only, by design</div>
+        This binds to <code>127.0.0.1</code>, so only programs on this machine can reach it. To serve the docs to other machines, you would add a domain and TLS — out of scope here.
+      </div>
+    </section>
+
+    <footer>
+      <p>Stellar Payment API · BTC + LTC · self-hosted · v1.0</p>
+    </footer>
+  </main>
+
+</div>
+
+<button class="menu-btn" id="menu-btn" type="button" aria-expanded="false" aria-controls="sidebar">☰ &nbsp;Documentation</button>
+
+<script src="script.js"></script>
+</body>
+</html>
