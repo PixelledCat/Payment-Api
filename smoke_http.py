@@ -5,7 +5,7 @@ import urllib.error
 import urllib.request
 
 BASE = "http://127.0.0.1:8000"
-TOKEN = "smoke-token"
+TOKEN = "localhost"
 
 
 def req(method, path, body=None, token=TOKEN):
@@ -62,7 +62,13 @@ def main():
     status, orders = req("GET", "/orders?status=paid")
     assert status == 200 and o["id"] in [x["id"] for x in orders], orders
 
-    print("SMOKE OK: auth, validation, create, secret, webhook, dedupe, list")
+    # recovery by label / address
+    status, found = req("GET", f"/orders?label=smoke-btc")
+    assert status == 200 and o["id"] in [x["id"] for x in found], found
+    status, found = req("GET", f"/orders?address={o['address']}")
+    assert status == 200 and o["id"] in [x["id"] for x in found], found
+
+    print("SMOKE OK: auth, validation, create, secret, webhook, dedupe, list, recovery")
 
 
 if __name__ == "__main__":

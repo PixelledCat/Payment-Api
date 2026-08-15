@@ -62,12 +62,21 @@ class Store:
             row = self.conn.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
         return self._decrypt_row(row) if row else None
 
-    def list_orders(self, status=None):
+    def list_orders(self, status=None, label=None, address=None):
         sql = "SELECT * FROM orders"
-        args = ()
+        args = []
+        conds = []
         if status:
-            sql += " WHERE status = ?"
-            args = (status,)
+            conds.append("status = ?")
+            args.append(status)
+        if label:
+            conds.append("label = ?")
+            args.append(label)
+        if address:
+            conds.append("address = ?")
+            args.append(address)
+        if conds:
+            sql += " WHERE " + " AND ".join(conds)
         with self.lock:
             rows = self.conn.execute(sql, args).fetchall()
         return [self._decrypt_row(r) for r in rows]

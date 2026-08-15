@@ -215,6 +215,8 @@ print(order["id"])        <span class="cm"># use this to check status</span></co
           <thead><tr><th>Query param</th><th>Values</th><th>Description</th></tr></thead>
           <tbody>
             <tr><td><code>status</code></td><td><code>pending</code> · <code>paid</code> · <code>underpaid</code></td><td>Optional. Omit to list everything.</td></tr>
+            <tr><td><code>label</code></td><td>string</td><td>Optional. Find the order(s) by your label — recovery when you lost the id.</td></tr>
+            <tr><td><code>address</code></td><td>string</td><td>Optional. Find the order by payment address.</td></tr>
           </tbody>
         </table>
       </div>
@@ -222,6 +224,15 @@ print(order["id"])        <span class="cm"># use this to check status</span></co
         <span class="lang">bash</span>
         <button class="copy" type="button">Copy</button>
         <pre><code>curl http://127.0.0.1:8000/orders?status=paid \
+  -H "Authorization: Bearer YOUR_API_TOKEN"</code></pre>
+      </div>
+      <p>Recovery: find a lost deal by label or address — every order id is 16 hex chars, e.g. <code>467d856742701c47</code>.</p>
+      <div class="codeblock">
+        <span class="lang">bash</span>
+        <button class="copy" type="button">Copy</button>
+        <pre><code>curl "http://127.0.0.1:8000/orders?label=order-42" \
+  -H "Authorization: Bearer YOUR_API_TOKEN"
+curl "http://127.0.0.1:8000/orders?address=Lg1vJdAcwCNqCGUafpaLSAhSLSZ6aGm2GH" \
   -H "Authorization: Bearer YOUR_API_TOKEN"</code></pre>
       </div>
       <p>Response is an array of <a href="#order-object">order objects</a>.</p>

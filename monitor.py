@@ -3,8 +3,11 @@ scan address feed, sum outputs to our address, dedupe by txid, mark paid at
 required confirmations (BTC 3, LTC 1).
 """
 
+import logging
 import threading
 import time
+
+log = logging.getLogger("monitor")
 
 
 class Monitor:
@@ -28,7 +31,7 @@ class Monitor:
             try:
                 self._check_pending()
             except Exception as err:
-                print(f"[monitor] pass failed: {err}")
+                log.exception("pass failed")
             self._stop.wait(self.interval)
 
     def _check_pending(self):
@@ -36,7 +39,7 @@ class Monitor:
             try:
                 self._check_order(order)
             except Exception as err:
-                print(f"[monitor] order {order['id']} failed: {err}")
+                log.exception("order=%s check failed", order["id"])
 
     def _check_order(self, order):
         txs = self.chain.address_full(order["coin"], order["address"])
@@ -71,5 +74,5 @@ class Monitor:
             confirmations=best_conf,
         )
         if status != "pending":
-            print(f"[monitor] {order['coin']} {order['id']} {status}: "
-                  f"received {received} of {order['amount']} ({order['label']})")
+            log.info("order=%s %s %s: received %s of %s (label=%s)",
+                     order["id"], order["coin"], status, received, order["amount"], order["label"])

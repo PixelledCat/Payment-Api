@@ -11,6 +11,9 @@ Auth: Authorization: Bearer <API_TOKEN> on every request except /health.
 """
 
 import json
+import logging
+import logging.handlers
+import os
 import secrets
 import threading
 import time
@@ -24,6 +27,25 @@ import store
 import wallet
 
 COINS = ("BTC", "LTC")
+
+log = logging.getLogger("api")
+
+
+def setup_logging():
+    """Timestamped logs to console + rotating file (logs/payment-api.log)."""
+    log_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs")
+    os.makedirs(log_dir, exist_ok=True)
+    fmt = logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s")
+    fh = logging.handlers.RotatingFileHandler(
+        os.path.join(log_dir, "payment-api.log"), maxBytes=5 * 1024 * 1024, backupCount=5
+    )
+    fh.setFormatter(fmt)
+    sh = logging.StreamHandler()
+    sh.setFormatter(fmt)
+    root = logging.getLogger()
+    root.setLevel(logging.INFO)
+    root.addHandler(fh)
+    root.addHandler(sh)
 
 
 def public_order(o):
@@ -74,9 +96,22 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(body)
+        self._log("%s %s -> %d", self.command, self.path, code)
 
     def _error(self, code, msg):
         self._send(code, {"error": msg})
+
+    def _order_id(self):
+        cur = getattr(self.server, "current_order", None)
+        if cur:
+            return cur
+        parts = urllib.parse.urlparse(self.path).path.split("/")
+        if len(parts) >= 3 and parts[1] == "orders":
+            return parts[2]
+        return "-"
+
+    def _log(self, msg, *args, order_id=None):
+        log.info("order=%s %s", order_id or self._order_id(), msg % args if args else msg)
 
     def _authed(self):
         auth = self.headers.get("Authorization", "")
@@ -102,8 +137,11 @@ class Handler(BaseHTTPRequestHandler):
         url = urllib.parse.urlparse(self.path)
         store_ = self.server.store
         if url.path == "/orders":
-            status = urllib.parse.parse_qs(url.query).get("status", [""])[0] or None
-            self._send(200, [public_order(o) for o in store_.list_orders(status)])
+            q = urllib.parse.parse_qs(url.query)
+            status = q.get("status", [""])[0] or None
+            label = q.get("label", [""])[0] or None
+            address = q.get("address", [""])[0] or None
+            self._send(200, [public_order(o) for o in store_.list_orders(status, label, address)])
             return
         prefix = "/orders/"
         if url.path.startswith(prefix):
@@ -112,6 +150,7 @@ class Handler(BaseHTTPRequestHandler):
             if not order:
                 self._error(404, "order not found")
                 return
+            self.server.current_order = order["id"]
             if len(parts) > 1 and parts[1] == "secret":
                 self._send(200, order["secret"])
                 return
@@ -150,7 +189,7 @@ class Handler(BaseHTTPRequestHandler):
             order_id = secrets.token_hex(8)
             secret = {"mnemonic": w["mnemonic"], "private_key_wif": w["private_key_wif"]}
             store_.create_order(order_id, coin, w["address"], amount, label, json.dumps(secret), json.dumps(rate))
-            print(f"[api] created {coin} order {order_id} -> {w['address']} amount={amount}")
+            self._log("created %s order amount=%s label=%r address=%s", coin, amount, label, w["address"])
             self._send(201, {
                 "id": order_id,
                 "coin": coin,
@@ -174,6 +213,7 @@ class Handler(BaseHTTPRequestHandler):
             if not order:
                 self._error(404, "unknown address")
                 return
+            self.server.current_order = order["id"]
             txid = body.get("hash")
             amount = float(body.get("value") or 0)
             if txid not in order["txids"]:
@@ -186,7 +226,7 @@ class Handler(BaseHTTPRequestHandler):
                     received=round(order["received"] + amount, 8),
                     confirmations=max(order["confirmations"], int(body.get("confirmations") or 0)),
                 )
-                print(f"[api] webhook {coin} {order['id']}: tx {txid} {amount} ({status})")
+                self._log("webhook %s: tx %s %s (%s)", coin, txid, amount, status)
             self._send(200, {"ok": True})
             return
         self._error(404, "not found")
@@ -204,8 +244,7 @@ def make_server(cfg):
 
 
 def main():
-    import os
-
+    setup_logging()
     try:
         from dotenv import load_dotenv
         load_dotenv()
@@ -234,8 +273,8 @@ def main():
     srv, mon = make_server(cfg)
     mon.start()
     host, port = srv.server_address
-    print(f"[api] listening on http://{host}:{port} (BTC conf {cfg['confirmations']['BTC']}, "
-          f"LTC conf {cfg['confirmations']['LTC']})")
+    log.info("listening on http://%s:%s (BTC conf %s, LTC conf %s)",
+             host, port, cfg["confirmations"]["BTC"], cfg["confirmations"]["LTC"])
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
