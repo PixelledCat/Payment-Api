@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Stellar Payment API — Documentation</title>
+<meta name="description" content="Self-hosted BTC and LTC payment platform. Fresh wallet per order, transaction monitoring, webhook delivery.">
+<style>
+  /* ---- tokens ---- */
+  :root {
+    --bg: #131110;
+    --bg-soft: #1a1715;
+    --surface: #201d1a;
+    --border: #332e2a;
+    --border-soft: #262220;
+    --text: #e9e4de;
+    --text-muted: #9c958c;
+    --text-faint: #6f6a63;
+    --accent: #e5a13c;          /* BTC gold */
+    --accent-strong: #f4b650;
+    --accent-dim: rgba(229, 161, 60, 0.14);
+    --silver: #c8ccd2;          /* LTC silver */
+    --good: #7fbf7f;
+    --bad: #d98a7a;
+    --warn: #dfb45f;
+    --mono: ui-monospace, "Cascadia Code", Consolas, "SF Mono", Menlo, monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --sidebar-w: 264px;
+    --radius: 8px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.6 var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ---- layout ---- */
+  .layout { display: grid; grid-template-columns: var(--sidebar-w) 1fr; min-height: 100vh; }
+
+  /* ---- sidebar ---- */
+  aside {
+    position: sticky; top: 0; height: 100vh;
+    border-right: 1px solid var(--border-soft);
+    background: var(--bg-soft);
+    padding: 24px 0 24px 24px;
+    overflow-y: auto;
+  }
+  .brand { display: flex; align-items: baseline; gap: 8px; padding: 0 16px 20px 0; }
+  .brand-mark { color: var(--accent); font-family: var(--mono); font-weight: 700; }
+  .brand-name { font-weight: 700; letter-spacing: 0.02em; }
+  .brand-sub { display: block; font-size: 12px; color: var(--text-faint); font-family: var(--mono); }
+  nav a {
+    display: block;
+    color: var(--text-muted);
+    text-decoration: none;
+    padding: 6px 16px 6px 0;
+    font-size: 14px;
+    border-left: 2px solid transparent;
+    border-radius: 0 4px 4px 0;
+  }
+  nav a:hover { color: var(--text); }
+  nav a:focus-visible { outline: 2px dashed var(--accent); outline-offset: 2px; border-radius: 4px; }
+  nav a.active { color: var(--accent-strong); border-left-color: var(--accent); }
+  .nav-group { font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--text-faint); margin: 20px 0 6px; padding-right: 16px; }
+  nav a.indent { padding-left: 14px; }
+
+  /* ---- main ---- */
+  main { padding: 48px 48px 96px; max-width: 860px; }
+  .hero { padding-bottom: 40px; border-bottom: 1px solid var(--border-soft); margin-bottom: 40px; }
+  .kicker { font-family: var(--mono); font-size: 13px; color: var(--accent); margin: 0 0 12px; }
+  h1 { font-size: 40px; line-height: 1.15; margin: 0 0 12px; font-weight: 750; letter-spacing: -0.02em; }
+  .lede { font-size: 18px; color: var(--text-muted); max-width: 62ch; margin: 0; }
+  .coin-pills { margin-top: 20px; display: flex; gap: 8px; }
+  .coin-pill {
+    font-family: var(--mono); font-size: 12px;
+    padding: 4px 12px; border-radius: 999px;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+  }
+  .coin-pill.btc { color: var(--accent-strong); border-color: rgba(229,161,60,0.4); }
+  .coin-pill.ltc { color: var(--silver); border-color: rgba(200,204,210,0.35); }
+
+  section { margin-bottom: 56px; scroll-margin-top: 24px; }
+  h2 { font-size: 26px; margin: 0 0 16px; letter-spacing: -0.01em; }
+  h3 { font-size: 18px; margin: 28px 0 10px; }
+  p { max-width: 70ch; }
+  p, li { color: var(--text); }
+  li { margin-bottom: 6px; }
+  a { color: var(--accent-strong); }
+  a:hover { text-decoration: none; }
+  strong { color: var(--text); }
+
+  /* ---- code ---- */
+  .codeblock { position: relative; margin: 16px 0; }
+  .codeblock pre {
+    background: var(--surface);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius);
+    padding: 16px 20px;
+    overflow-x: auto;
+    margin: 0;
+    font: 13.5px/1.65 var(--mono);
+  }
+  .codeblock .lang {
+    position: absolute; top: 8px; right: 8px;
+    font: 11px var(--mono); color: var(--text-faint);
+    text-transform: uppercase; letter-spacing: 0.08em;
+  }
+  .copy {
+    position: absolute; top: 6px; right: 6px;
+    background: transparent; border: 1px solid transparent;
+    color: var(--text-faint); font: 12px var(--sans);
+    padding: 4px 10px; border-radius: 6px; cursor: pointer;
+    opacity: 0; transition: opacity 0.15s ease;
+  }
+  .codeblock:hover .copy, .copy:focus-visible { opacity: 1; }
+  .copy:hover { color: var(--text); border-color: var(--border); }
+  .copy.copied { color: var(--good); border-color: rgba(127,191,127,0.4); }
+  .copy:focus-visible { outline: 2px dashed var(--accent); outline-offset: 2px; }
+  code {
+    font-family: var(--mono);
+    background: var(--surface); border: 1px solid var(--border-soft);
+    padding: 1px 6px; border-radius: 4px; font-size: 0.88em;
+  }
+  pre code { background: none; border: none; padding: 0; font-size: 1em; }
+  .hl { color: var(--accent-strong); }
+  .cm { color: var(--text-faint); }
+  .ok { color: var(--good); }
+
+  /* ---- tables ---- */
+  .tablewrap { overflow-x: auto; border: 1px solid var(--border-soft); border-radius: var(--radius); }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; min-width: 560px; }
+  th {
+    text-align: left; font-size: 11px; text-transform: uppercase;
+    letter-spacing: 0.1em; color: var(--text-faint);
+    padding: 10px 16px; border-bottom: 1px solid var(--border); background: var(--bg-soft);
+  }
+  td { padding: 10px 16px; border-bottom: 1px solid var(--border-soft); vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  td code { white-space: nowrap; }
+
+  /* ---- status pills ---- */
+  .pill {
+    display: inline-block; font-family: var(--mono); font-size: 12px;
+    padding: 2px 10px; border-radius: 999px; border: 1px solid;
+  }
+  .pill.pending { color: var(--warn); border-color: rgba(223,180,95,0.45); }
+  .pill.paid { color: var(--good); border-color: rgba(127,191,127,0.45); }
+  .pill.underpaid { color: var(--bad); border-color: rgba(217,138,122,0.5); }
+
+  /* ---- lifecycle diagram ---- */
+  .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 20px 0; }
+  .flow-step {
+    border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 12px 16px; background: var(--bg-soft); font-size: 14px;
+  }
+  .flow-step .step-label { display: block; font-family: var(--mono); font-size: 11px; color: var(--text-faint); text-transform: uppercase; letter-spacing: 0.1em; }
+  .flow-step .step-val { font-family: var(--mono); color: var(--accent-strong); }
+  .flow-arrow { color: var(--text-faint); font-size: 18px; }
+
+  /* ---- callouts ---- */
+  .note {
+    border: 1px solid var(--border); border-left: 3px solid var(--accent);
+    background: var(--bg-soft); border-radius: 6px;
+    padding: 12px 16px; margin: 16px 0; font-size: 14.5px;
+  }
+  .note.warn { border-left-color: var(--warn); }
+  .note.good { border-left-color: var(--good); }
+  .note .note-title { font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 4px; }
+  .note.warn .note-title { color: var(--warn); }
+  .note.good .note-title { color: var(--good); }
+
+  /* ---- footer ---- */
+  footer { border-top: 1px solid var(--border-soft); padding-top: 24px; color: var(--text-faint); font-size: 13px; }
+
+  /* ---- menu button (mobile) ---- */
+  .menu-btn {
+    display: none; position: sticky; top: 0; z-index: 50;
+    width: 100%; background: var(--bg-soft); border: none; border-bottom: 1px solid var(--border-soft);
+    color: var(--text); font: 600 14px var(--sans); padding: 14px 20px; text-align: left;
+    cursor: pointer;
+  }
+  .menu-btn:focus-visible { outline: 2px dashed var(--accent); outline-offset: -2px; }
+
+  /* ---- responsive ---- */
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+    aside {
+      position: fixed; inset: 0 auto 0 0; width: min(320px, 85vw);
+      transform: translateX(-105%); transition: transform 0.2s ease;
+      z-index: 40; box-shadow: 0 0 40px rgba(0,0,0,0.5);
+    }
+    aside.open { transform: none; }
+    .menu-btn { display: block; }
+    main { padding: 32px 20px 72px; }
+    h1 { font-size: 30px; }
+    .lede { font-size: 16px; }
+    .copy { opacity: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    aside { transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="layout">
+
+  <aside id="sidebar">
+    <div class="brand">
+      <span class="brand-mark">₿</span>
+      <span>
+        <span class="brand-name">Stellar Payment API</span>
+        <span class="brand-sub">self-hosted · BTC + LTC</span>
+      </span>
+    </div>
+    <nav aria-label="Table of contents">
+      <div class="nav-group">Start</div>
+      <a href="#overview">Overview</a>
+      <a href="#quickstart">Quickstart</a>
+      <a href="#auth">Authentication</a>
+      <div class="nav-group">Reference</div>
+      <a href="#create-order" class="indent">POST /orders</a>
+      <a href="#list-orders" class="indent">GET /orders</a>
+      <a href="#get-order" class="indent">GET /orders/{id}</a>
+      <a href="#get-secret" class="indent">GET /orders/{id}/secret</a>
+      <a href="#webhook" class="indent">POST /webhooks/{coin}</a>
+      <a href="#health" class="indent">GET /health</a>
+      <div class="nav-group">Guides</div>
+      <a href="#order-object">Order object</a>
+      <a href="#lifecycle">Order lifecycle</a>
+      <a href="#webhooks-guide">Webhook delivery</a>
+      <a href="#errors">Errors</a>
+      <a href="#security">Security</a>
+    </nav>
+  </aside>
+
+  <main>
+    <div class="hero">
+      <p class="kicker">STELLAR PAYMENT API v1.0</p>
+      <h1>Take payments in Bitcoin and Litecoin. On your own server.</h1>
+      <p class="lede">Every order gets a fresh wallet address. The API watches it for incoming transactions and tells you when the payment clears. No external payment processors, no accounts, no middlemen.</p>
+      <div class="coin-pills">
+        <span class="coin-pill btc">BTC · 3 confirmations</span>
+        <span class="coin-pill ltc">LTC · 1 confirmation</span>
+      </div>
+    </div>
+
+    <section id="overview">
+      <h2>Overview</h2>
+      <p>Stellar Payment API is a small Python service that turns a BTC or LTC address into a payment flow:</p>
+      <ul>
+        <li><strong>Create an order</strong> — the API generates a wallet (BIP39 mnemonic, BIP44 path, P2PKH address) and returns a unique address for the customer to pay into.</li>
+        <li><strong>It watches that address</strong> — a background poller queries BlockCypher every 30 seconds, sums outputs to your address, and dedupes by transaction id.</li>
+        <li><strong>You learn the result</strong> — poll the order, or push confirmed transactions in via the webhook endpoint for instant delivery.</li>
+      </ul>
+      <p>Private keys are stored in SQLite, encrypted at rest with AES-256-GCM. The only time you touch a key is the sweep: import the WIF key wherever you keep funds.</p>
+      <div class="note">
+        <div class="note-title">One address, one order</div>
+        The whole mapping strategy is a fresh address per order. Never reuse an address for two orders — the monitor matches incoming transactions to the order that owns the address.
+      </div>
+    </section>
+
+    <section id="quickstart">
+      <h2>Quickstart</h2>
+      <h3>1. Install and configure</h3>
+      <div class="codeblock">
+        <span class="lang">bash</span>
+        <button class="copy" type="button">Copy</button>
+        <pre><code>cd payment-api
+pip install -r requirements.txt
+cp .env.example .env</code></pre>
+      </div>
+      <p>Generate a secret key and paste it into <code>.env</code> along with an API token of your own:</p>
+      <div class="codeblock">
+        <span class="lang">bash</span>
+        <button class="copy" type="button">Copy</button>
+        <pre><code>python -c "import secrets; print(secrets.token_hex(32))"</code></pre>
+      </div>
+      <h3>2. Run it</h3>
+      <div class="codeblock">
+        <span class="lang">bash</span>
+        <button class="copy" type="button">Copy</button>
+        <pre><code>python app.py
+<span class="cm"># [api] listening on http://127.0.0.1:8000 (BTC conf 3, LTC conf 1)</span></code></pre>
+      </div>
+      <h3>3. Create your first order</h3>
+      <div class="codeblock">
+        <span class="lang">bash</span>
+        <button class="copy" type="button">Copy</button>
+        <pre><code>curl -X POST http://127.0.0.1:8000/orders \
+  -H "Authorization: Bearer YOUR_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"coin": "LTC", "amount": 5.0, "label": "order-42"}'</code></pre>
+      </div>
+      <p>The response contains the <code>address</code> — show that to the customer. Check <code>status</code> until it flips to <code>paid</code>.</p>
+    </section>
+
+    <section id="auth">
+      <h2>Authentication</h2>
+      <p>Every request except <code>GET /health</code> requires a bearer token. Send it as an <code>Authorization</code> header:</p>
+      <div class="codeblock">
+        <span class="lang">http</span>
+        <button class="copy" type="button">Copy</button>
+        <pre><code>Authorization: Bearer &lt;API_TOKEN&gt;</code></pre>
+      </div>
+      <p>The token is set in <code>.env</code> (<code>API_TOKEN</code>). Requests without it, or with a wrong token, get <code>401 {"error": "invalid token"}</code>.</p>
+      <div class="note warn">
+        <div class="note-title">Keep it secret</div>
+        Anyone with this token can read every order and export every private key. Use it only server-to-server, never ship it to clients.
+      </div>
+    </section>
+
+    <section id="create-order">
+      <h2>POST /orders</h2>
+      <p>Create an order. Generates a fresh wallet and returns the address to give the customer.</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>coin</code></td><td>string</td><td>yes</td><td><code>"BTC"</code> or <code>"LTC"</code></td></tr>
+            <tr><td><code>amount</code></td><td>number</td><td>no</td><td>Expected payment in coin units. Order is <span class="pill paid">paid</span> when received &ge; amount.</td></tr>
+            <tr><td><code>label</code></td><td>string</td><td>no</td><td>Your reference, up to 200 chars. Echoed back in responses.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <h3>curl</h3>
+      <div class="codeblock">
+        <span class="lang">bash</span>
+        <button class="copy" type="button">Copy</button>
+        <pre><code>curl -X POST http://127.0.0.1:8000/orders \
+  -H "Authorization: Bearer YOUR_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"coin": "BTC", "amount": 0.01}'</code></pre>
+      </div>
+      <h3>Python (stdlib)</h3>
+      <div class="codeblock">
+        <span class="lang">python</span>
+        <button class="copy" type="button">Copy</button>
+        <pre><code>import json, urllib.request
+
+req = urllib.request.Request(
+    "http://127.0.0.1:8000/orders",
+    data=json.dumps({"coin": "LTC", "amount": 5.0}).encode(),
+    headers={"Authorization": "Bearer YOUR_API_TOKEN",
+             "Content-Type": "application/json"},
+    method="POST",
+)
+order = json.loads(urllib.request.urlopen(req).read())
+print(order["address"])   <span class="cm"># give this to the customer</span>
+print(order["id"])        <span class="cm"># use this to check status</span></code></pre>
+      </div>
+      <h3>Response — 201 Created</h3>
+      <div class="codeblock">
+        <span class="lang">json</span>
+        <button class="copy" type="button">Copy</button>
+        <pre><code>{
+  "id": "467d856742701c47",
+  "coin": "LTC",
+  "address": "Lg1vJdAcwCNqCGUafpaLSAhSLSZ6aGm2GH",
+  "amount": 5.0,
+  "label": null,
+  "status": "pending",
+  "received": 0.0,
+  "confirmations": 0,
+  "txids": [],
+  "created_at": 1786777356,
+  "updated_at": 1786777356
+}</code></pre>
+      </div>
+      <p><code>amount</code> is <code>null</code> when you did not set one. The <code>secret</code> field never appears here — export keys via the dedicated endpoint below.</p>
+    </section>
+
+    <section id="list-orders">
+      <h2>GET /orders</h2>
+      <p>List all orders, newest first. Filter with the <code>status</code> query parameter.</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Query param</th><th>Values</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>status</code></td><td><code>pending</code> · <code>paid</code> · <code>underpaid</code></td><td>Optional. Omit to list everything.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="codeblock">
+        <span class="lang">bash</span>
+        <button class="copy" type="button">Copy</button>
+        <pre><code>curl http://127.0.0.1:8000/orders?status=paid \
+  -H "Authorization: Bearer YOUR_API_TOKEN"</code></pre>
+      </div>
+      <p>Response is an array of <a href="#order-object">order objects</a>.</p>
+    </section>
+
+    <section id="get-order">
+      <h2>GET /orders/{id}</h2>
+      <p>Fetch one order. This is your poll endpoint — check it on a timer, or when a webhook fires.</p>
+      <div class="codeblock">
+        <span class="lang">bash</span>
+        <button class="copy" type="button">Copy</button>
+        <pre><code>curl http://127.0.0.1:8000/orders/467d856742701c47 \
+  -H "Authorization: Bearer YOUR_API_TOKEN"</code></pre>
+      </div>
+      <p>Response is an <a href="#order-object">order object</a>. Unknown ids return <code>404 {"error": "order not found"}</code>.</p>
+    </section>
+
+    <section id="get-secret">
+      <h2>GET /orders/{id}/secret</h2>
+      <p>Export the wallet's recovery phrase and WIF private key. This is the only endpoint that returns key material.</p>
+      <div class="codeblock">
+        <span class="lang">json</span>
+        <button class="copy" type="button">Copy</button>
+        <pre><code>{
+  "mnemonic": "rack judge lounge ripple great spider kitten miss width unusual senior world",
+  "private_key_wif": "T3RkJzgbX5f5re3efqfbfsG7gSto4QhNsJL6ZfGGQbmmu3J4cy6C"
+}</code></pre>
+      </div>
+      <div class="note warn">
+        <div class="note-title">Handle with care</div>
+        Anyone who reaches this endpoint can empty the wallet. Call it only when you are about to sweep funds. For routine payment tracking, watch <code>status</code> instead — you never need the key until you move the money.
+      </div>
+    </section>
+
+    <section id="webhook">
+      <h2>POST /webhooks/{coin}</h2>
+      <p>Report a confirmed transaction to an order. Idempotent by <code>hash</code> — duplicate deliveries are ignored, so a retry is safe.</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>address</code></td><td>string</td><td>The order's address. The API finds the order by it.</td></tr>
+            <tr><td><code>hash</code></td><td>string</td><td>Transaction id. Used for dedupe.</td></tr>
+            <tr><td><code>value</code></td><td>number</td><td>Amount received, in coin units.</td></tr>
+            <tr><td><code>confirmations</code></td><td>number</td><td>Optional. Stored for your records.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="codeblock">
+        <span class="lang">bash</span>
+        <button class="copy" type="button">Copy</button>
+        <pre><code>curl -X POST http://127.0.0.1:8000/webhooks/LTC \
+  -H "Authorization: Bearer YOUR_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"address": "Lg1vJdAcwCNqCGUafpaLSAhSLSZ6aGm2GH",
+       "hash": "tx123", "value": 5.0, "confirmations": 1}'
+<span class="cm"># {"ok": true}</span></code></pre>
+      </div>
+      <p>Unknown addresses return <code>404</code>. See <a href="#webhooks-guide">Webhook delivery</a> for how to feed it from BlockCypher's websocket.</p>
+    </section>
+
+    <section id="health">
+      <h2>GET /health</h2>
+      <p>Liveness probe. No auth required — point your uptime checker at it.</p>
+      <div class="codeblock">
+        <span class="lang">json</span>
+        <button class="copy" type="button">Copy</button>
+        <pre><code>{"ok": true, "uptime": 86400.5}</code></pre>
+      </div>
+    </section>
+
+    <section id="order-object">
+      <h2>Order object</h2>
+      <p>Every endpoint that returns an order uses this shape. Fields are stable; add your own mapping by <code>id</code> or <code>label</code>.</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Field</th><th>Type</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>id</code></td><td>string</td><td>Order id, 16 hex chars.</td></tr>
+            <tr><td><code>coin</code></td><td>string</td><td><code>BTC</code> or <code>LTC</code>.</td></tr>
+            <tr><td><code>address</code></td><td>string</td><td>The customer's payment address. P2PKH — BTC starts <code>1</code>/<code>3</code>, LTC starts <code>L</code>/<code>M</code>.</td></tr>
+            <tr><td><code>amount</code></td><td>number|null</td><td>Expected amount in coin units, or <code>null</code> if not set.</td></tr>
+            <tr><td><code>label</code></td><td>string|null</td><td>Your reference, echoed back.</td></tr>
+            <tr><td><code>status</code></td><td>string</td><td><span class="pill pending">pending</span> · <span class="pill paid">paid</span> · <span class="pill underpaid">underpaid</span></td></tr>
+            <tr><td><code>received</code></td><td>number</td><td>Total confirmed amount received, coin units.</td></tr>
+            <tr><td><code>confirmations</code></td><td>number</td><td>Confirmations of the most recent matching transaction.</td></tr>
+            <tr><td><code>txids</code></td><td>array</td><td>Transaction ids already counted toward this order.</td></tr>
+            <tr><td><code>created_at</code></td><td>number</td><td>Unix timestamp, seconds.</td></tr>
+            <tr><td><code>updated_at</code></td><td>number</td><td>Unix timestamp of the last state change.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="lifecycle">
+      <h2>Order lifecycle</h2>
+      <div class="flow" aria-label="Order status flow">
+        <div class="flow-step"><span class="step-label">create</span><span class="step-val">pending</span></div>
+        <span class="flow-arrow">→</span>
+        <div class="flow-step"><span class="step-label">tx confirmed</span><span class="step-val">paid</span></div>
+        <span class="flow-arrow">⇠</span>
+        <div class="flow-step"><span class="step-label">received &lt; amount</span><span class="step-val">underpaid</span></div>
+      </div>
+      <ul>
+        <li><strong><span class="pill pending">pending</span></strong> — waiting for funds. This is the resting state after <code>POST /orders</code>.</li>
+        <li><strong><span class="pill paid">paid</span></strong> — received &ge; amount, or any confirmed transaction when no amount was set. Ship the goods.</li>
+        <li><strong><span class="pill underpaid">underpaid</span></strong> — confirmed funds arrived but never reached the amount. Decide how to handle it; the order will not move again on its own.</li>
+      </ul>
+      <p>BTC orders need <strong>3 confirmations</strong> before they count; LTC needs <strong>1</strong>. Both are configurable in <code>.env</code> (<code>BTC_CONFIRMATIONS</code>, <code>LTC_CONFIRMATIONS</code>). Multiple transactions to the same address accumulate into <code>received</code> — a customer who splits the payment still lands in <code>paid</code> once the total is enough.</p>
+      <div class="note good">
+        <div class="note-title">No amount set?</div>
+        The first confirmed transaction flips the order to <code>paid</code> with whatever arrived. Use this for donations or anything that accepts any amount.
+      </div>
+    </section>
+
+    <section id="webhooks-guide">
+      <h2>Webhook delivery</h2>
+      <p>The built-in poller checks every order every 30 seconds. That is fine for most flows, but if you want instant payment detection, subscribe to BlockCypher's websocket and forward confirmed transactions:</p>
+      <div class="codeblock">
+        <span class="lang">python</span>
+        <button class="copy" type="button">Copy</button>
+        <pre><code><span class="cm"># Connect to: wss://socket.blockcypher.com/v1/ltc/main?token=YOUR_TOKEN
+# Subscribe: {"event": "unconfirmed-tx", "address": "Lg1vJdAcwCNqCGUafpaLSAhSLSZ6aGm2GH"}</span>
+
+<span class="cm"># On each unconfirmed-tx event, forward it after it confirms:</span>
+import json, urllib.request
+
+req = urllib.request.Request(
+    "http://127.0.0.1:8000/webhooks/LTC",
+    data=json.dumps({
+        "address": event_address,
+        "hash": tx_hash,
+        "value": value_in_ltc,
+    }).encode(),
+    headers={"Authorization": "Bearer YOUR_API_TOKEN",
+             "Content-Type": "application/json"},
+    method="POST",
+)
+urllib.request.urlopen(req)</code></pre>
+      </div>
+      <p>Duplicates are ignored by <code>hash</code>, so forwarding both the websocket event and the poller's finding never double-counts a payment.</p>
+    </section>
+
+    <section id="errors">
+      <h2>Errors</h2>
+      <p>Errors are JSON with a single <code>error</code> field. Always check it — the message is specific about what to fix.</p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>Code</th><th>Meaning</th><th>Example body</th></tr></thead>
+          <tbody>
+            <tr><td><code>400</code></td><td>Bad request — validation failed.</td><td><code>{"error": "coin must be BTC or LTC"}</code></td></tr>
+            <tr><td><code>401</code></td><td>Missing or wrong bearer token.</td><td><code>{"error": "invalid token"}</code></td></tr>
+            <tr><td><code>404</code></td><td>Unknown order or address.</td><td><code>{"error": "order not found"}</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="note">
+        <div class="note-title">No amount validation</div>
+        The API does not reject "wrong" amounts. A tx that is less than expected produces <code>underpaid</code>, and the decision of what to do next is yours.
+      </div>
+    </section>
+
+    <section id="security">
+      <h2>Security</h2>
+      <ul>
+        <li><strong>Keys at rest</strong> — mnemonic and WIF are AES-256-GCM encrypted with <code>SECRET_KEY</code> before touching SQLite. Loss of <code>SECRET_KEY</code> makes stored secrets unrecoverable, so back it up with the database.</li>
+        <li><strong>API token</strong> — a single bearer token guards everything. Rotate it in <code>.env</code> and restart.</li>
+        <li><strong>Binding</strong> — the server listens on <code>127.0.0.1</code> by default. Expose it only behind a reverse proxy with TLS if other machines must reach it.</li>
+        <li><strong>Never leak keys</strong> — public order responses never include the <code>secret</code> field. The <a href="#get-secret">secret endpoint</a> is the only way out.</li>
+      </ul>
+    </section>
+
+    <footer>
+      <p>Stellar Payment API · BTC + LTC · self-hosted · v1.0</p>
+    </footer>
+  </main>
+
+</div>
+
+<button class="menu-btn" id="menu-btn" type="button" aria-expanded="false" aria-controls="sidebar">☰ &nbsp;Documentation</button>
+
+<script>
+(function () {
+  "use strict";
+
+  // copy buttons
+  document.querySelectorAll(".copy").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var pre = btn.closest(".codeblock").querySelector("pre");
+      var text = pre.innerText.replace(/\n$/, "");
+      var done = function () {
+        var old = btn.textContent;
+        btn.textContent = "Copied";
+        btn.classList.add("copied");
+        setTimeout(function () { btn.textContent = old; btn.classList.remove("copied"); }, 1600);
+      };
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(text).then(done);
+      } else {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        done();
+      }
+    });
+  });
+
+  // mobile menu
+  var sidebar = document.getElementById("sidebar");
+  var menuBtn = document.getElementById("menu-btn");
+  menuBtn.addEventListener("click", function () {
+    var open = sidebar.classList.toggle("open");
+    menuBtn.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+  sidebar.addEventListener("click", function (e) {
+    if (e.target.tagName === "A" && sidebar.classList.contains("open")) {
+      sidebar.classList.remove("open");
+      menuBtn.setAttribute("aria-expanded", "false");
+    }
+  });
+
+  // scrollspy
+  var links = Array.prototype.slice.call(document.querySelectorAll("nav a"));
+  var sections = links
+    .map(function (a) { return document.querySelector(a.getAttribute("href")); })
+    .filter(Boolean);
+  var ticking = false;
+  function spy() {
+    ticking = false;
+    var pos = window.scrollY + 120;
+    var current = null;
+    sections.forEach(function (s) {
+      if (s.offsetTop <= pos) current = s;
+    });
+    links.forEach(function (a) {
+      a.classList.toggle("active", a.getAttribute("href") === "#" + (current ? current.id : ""));
+    });
+  }
+  window.addEventListener("scroll", function () {
+    if (!ticking) { ticking = true; requestAnimationFrame(spy); }
+  });
+  spy();
+})();
+</script>
+</body>
+</html>
