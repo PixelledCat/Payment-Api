@@ -218,6 +218,9 @@ class Handler(BaseHTTPRequestHandler):
         prefix = "/webhooks/"
         if url.path.startswith(prefix):
             coin = url.path[len(prefix):].split("/")[0].upper()
+            if coin not in COINS:
+                self._error(400, "coin must be BTC or LTC")
+                return
             body = self._read_json()
             if body is None:
                 return
@@ -227,7 +230,18 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self.server.current_order = order["id"]
             txid = body.get("hash")
-            amount = float(body.get("value") or 0)
+            if not isinstance(txid, str) or not txid.strip():
+                self._error(400, "hash is required")
+                return
+            try:
+                amount = float(body.get("value") or 0)
+                confirmations = int(body.get("confirmations") or 0)
+            except (TypeError, ValueError):
+                self._error(400, "value and confirmations must be numbers")
+                return
+            if amount <= 0:
+                self._error(400, "value must be positive")
+                return
             if txid not in order["txids"]:
                 txids = order["txids"] + [txid]
                 status = "paid" if order["received"] + amount >= (order["amount"] or 0) else "underpaid"
@@ -236,7 +250,7 @@ class Handler(BaseHTTPRequestHandler):
                     status=status,
                     txids=txids,
                     received=round(order["received"] + amount, 8),
-                    confirmations=max(order["confirmations"], int(body.get("confirmations") or 0)),
+                    confirmations=max(order["confirmations"], confirmations),
                 )
                 self._log("webhook %s: tx %s %s (%s)", coin, txid, amount, status)
             self._send(200, {"ok": True})
