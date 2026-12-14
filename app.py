@@ -11,6 +11,7 @@ Auth: Authorization: Bearer <API_TOKEN> on every request except /health.
 """
 
 import json
+import hmac
 import logging
 import logging.handlers
 import os
@@ -27,6 +28,7 @@ import store
 import wallet
 
 COINS = ("BTC", "LTC")
+MAX_BODY_BYTES = 64 * 1024
 
 log = logging.getLogger("api")
 
@@ -116,10 +118,16 @@ class Handler(BaseHTTPRequestHandler):
     def _authed(self):
         auth = self.headers.get("Authorization", "")
         token = self.server.config["api_token"]
-        return auth == f"Bearer {token}"
+        return hmac.compare_digest(auth, f"Bearer {token}")
 
     def _read_json(self):
-        length = int(self.headers.get("Content-Length") or 0)
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        if length > MAX_BODY_BYTES:
+            self._error(413, "request body too large")
+            return None
         if not length:
             return {}
         try:
@@ -166,6 +174,8 @@ class Handler(BaseHTTPRequestHandler):
         store_ = self.server.store
         if url.path == "/orders":
             body = self._read_json()
+            if body is None:
+                return
             coin = (body.get("coin") or "").upper()
             if coin not in COINS:
                 self._error(400, "coin must be BTC or LTC")
@@ -209,6 +219,8 @@ class Handler(BaseHTTPRequestHandler):
         if url.path.startswith(prefix):
             coin = url.path[len(prefix):].split("/")[0].upper()
             body = self._read_json()
+            if body is None:
+                return
             order = store_.order_by_address(body.get("address", ""))
             if not order:
                 self._error(404, "unknown address")
